@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        model: [supertonic, zonos3, audio8, sano]
+        model: [zonos3, audio8]
     steps:
       - uses: actions/setup-python@v5
         with:
@@ -36,12 +36,10 @@ jobs:
             ./zonos/build/zonos3-cli model/gguf/backbone-ptq.gguf --cpu --tts "$TEXT" out.wav --seed 1 --speaker-embedding "$EMB"
             ;;
           audio8)
-            hf download Edge0/Audio8-TTS-Realistic-Air --include "llama-cpp/**" --local-dir model
-            ls -R model | head -30
+            hf download Edge0/Audio8-TTS-Realistic-Air --include "llama-cpp/**" --local-dir model/Audio8-TTS-Realistic-Air
             git clone --depth 1 https://github.com/Edge0-AI/Audio8_TTS.git audio8repo
-            ls audio8repo; cat audio8repo/guides/llama-cpp.md 2>/dev/null | head -60
-            ;;
-          sano)
+            cd audio8repo && ls; sed -n '1,120p' guides/llama-cpp.md
+                      sano)
             pip install -q sanotts
             SANOTTS_VOICE_SOURCE=hf sanotts say "$TEXT" --voice id -o out.wav
             ;;
