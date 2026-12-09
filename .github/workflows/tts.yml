@@ -1,0 +1,54 @@
+name: tts4
+on: workflow_dispatch
+jobs:
+  tts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [supertonic, zonos3, audio8, sano]
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: ${{ matrix.model }}
+        run: |
+          TEXT="Halo, terima kasih sudah menghubungi BRATASENA JAYA ABADI. Untuk cuci kanal, kami sarankan PC lima puluh lima, biayanya tiga ratus tujuh puluh lima ribu rupiah per jam, sudah termasuk operator dan bahan bakar."
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg cmake build-essential git curl ninja-build
+          pip install -q huggingface_hub
+          case "${{ matrix.model }}" in
+          supertonic)
+            curl -L -o supertonic3-f16.gguf https://huggingface.co/cstr/supertonic-3-GGUF/resolve/main/supertonic3-f16.gguf
+            git clone --recursive --depth 1 https://github.com/CrispStrobe/CrispASR.git
+            cmake -S CrispASR -B CrispASR/build -DCMAKE_BUILD_TYPE=Release > /dev/null
+            cmake --build CrispASR/build -j4 > /dev/null
+            ./CrispASR/build/bin/crispasr --backend supertonic -m supertonic3-f16.gguf --tts "$TEXT" -l id --voice F1 --tts-steps 8 -o out.wav
+            ;;
+          zonos3)
+            hf download Zyphra/ZONOS3-Mini gguf/backbone-ptq.gguf gguf/spk-encoder.gguf --local-dir model
+            hf download Zyphra/ZONOS3-Mini --include "gguf/voices/French/*" --local-dir model || true
+            git clone --depth 1 https://huggingface.co/Zyphra/ZONOS3-Mini zonos || true
+            ls -R model | head -30; ls zonos/servers/ggml 2>/dev/null || echo "no ggml server"
+            cmake -S zonos/servers/ggml -B zonos/build -DCMAKE_BUILD_TYPE=Release > /dev/null
+            cmake --build zonos/build -j4 > /dev/null
+            EMB=$(find model -name "*.embedding.npy" | head -1); echo "emb=$EMB"
+            ./zonos/build/zonos3-cli model/gguf/backbone-ptq.gguf --cpu --tts "$TEXT" out.wav --seed 1 --speaker-embedding "$EMB"
+            ;;
+          audio8)
+            hf download Edge0/Audio8-TTS-Realistic-Air --include "llama-cpp/**" --local-dir model
+            ls -R model | head -30
+            git clone --depth 1 https://github.com/Edge0-AI/Audio8_TTS.git audio8repo
+            ls audio8repo; cat audio8repo/guides/llama-cpp.md 2>/dev/null | head -60
+            ;;
+          sano)
+            pip install -q sanotts
+            SANOTTS_VOICE_SOURCE=hf sanotts say "$TEXT" --voice id -o out.wav
+            ;;
+          esac
+          ls -lh *.wav
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tts-${{ matrix.model }}
+          path: "*.wav"
