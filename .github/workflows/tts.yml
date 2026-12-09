@@ -23,12 +23,12 @@ jobs:
             git clone --recursive --depth 1 https://github.com/CrispStrobe/CrispASR.git
             cmake -S CrispASR -B CrispASR/build -DCMAKE_BUILD_TYPE=Release > /dev/null
             cmake --build CrispASR/build -j4 > /dev/null
-            ./CrispASR/build/bin/crispasr --backend supertonic -m supertonic3-f16.gguf --tts "$TEXT" -l id --voice F1 --tts-steps 8 -o out.wav
+            ./CrispASR/build/bin/crispasr --backend supertonic -m supertonic3-f16.gguf --tts "$TEXT" -l id --voice F1 --tts-steps 8 --tts-output out.wav || ./CrispASR/build/bin/crispasr --backend supertonic --help
             ;;
           zonos3)
             hf download Zyphra/ZONOS3-Mini gguf/backbone-ptq.gguf gguf/spk-encoder.gguf --local-dir model
             hf download Zyphra/ZONOS3-Mini --include "gguf/voices/French/*" --local-dir model || true
-            git clone --depth 1 https://huggingface.co/Zyphra/ZONOS3-Mini zonos || true
+            git clone --depth 1 https://github.com/Zyphra/ZONOS3.git zonos || git clone --depth 1 https://github.com/Zyphra/Zonos.git zonos; find zonos -maxdepth 3 -name CMakeLists.txt | head
             ls -R model | head -30; ls zonos/servers/ggml 2>/dev/null || echo "no ggml server"
             cmake -S zonos/servers/ggml -B zonos/build -DCMAKE_BUILD_TYPE=Release > /dev/null
             cmake --build zonos/build -j4 > /dev/null
